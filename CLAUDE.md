@@ -94,3 +94,62 @@ Domain-specific rules live in `.claude/rules/`:
 | `expo-config.md` | Expo config plugin (withAppsFlyer*) |
 | `known-issues-kb.md` | Issue-based KB with real GitHub issue references |
 | `release-versioning.md` | Versioning, CHANGELOG, native SDK alignment |
+
+## Starting a feature
+
+To run the full AI delivery workflow, use:
+
+```
+/af-ship <short description>
+```
+
+This invokes Alice (`alice-pm`). She writes a PRD, brings in Bob and Erin if needed, and takes Dave through tech design, implementation and the feature doc, with a review gate after each phase. Variants: `/af-ship-from-prd <path>` and `/af-ship-from-tech-design <path>` start from an existing artifact, and `/af-quiz-me` builds a quiz from a tech design. The orchestration is described in `.claude/WORKFLOW.md`. Nothing else triggers the full workflow; other requests go directly to the relevant skill.
+
+### Relationship to speckit
+
+`/af-ship` and the existing speckit skills (`speckit-*`) are both available. Neither replaces the other:
+
+- Use `/af-ship` for AppsFlyer's PRD → tech design → implementation → feature doc flow with Alice's review gates. Its artifacts go under `internal-docs/`.
+- Use `speckit-*` for the spec-kit specify → plan → tasks → implement flow. Its artifacts go under `specs/`.
+
+Pick one flow per feature. `react-doctor`, `doctor-explain` and `rn-architect-guardrails` still apply to code produced by either flow.
+
+## Direct invocation
+
+For everything outside feature delivery, invoke skills directly:
+
+| Task | Invoke |
+|------|--------|
+| Code question, architecture, implementation | `dave-react-native-engineer` |
+| Maintenance task (see Maintenance bypass) | `dave-react-native-engineer` |
+| Platform API research, version behavior | `bob-react-native-researcher` |
+| Payload analysis, field mapping, schema review | `erin-react-native-analyst` |
+
+## Feature catalog
+
+`internal-docs/features/` holds one `F-NNN-<slug>.md` per public capability across JS/TS, Android, iOS, the Purchase Connector and the Expo config plugin. Each file records its call chain, files, I/O, tests and known limitations. Start with `INDEX.md` and `DIAGRAM.md`; new entries follow `TEMPLATE.md`. To regenerate or extend the catalog, follow `.claude/prompts/generate-feature-catalog.md`. When a change alters the behavior of a catalogued feature, update the matching F-NNN file and `INDEX.md` in the same PR. `internal-docs/` and `templates/` are excluded from the npm package by `.npmignore`.
+
+## Maintenance bypass
+
+The following do not need a PRD or Alice review. Invoke Dave (`dave-react-native-engineer`) directly:
+
+- Version bumps of the three version literals (`package.json`, `ios/RNAppsFlyer.h`, `android/.../RNAppsFlyerConstants.kt`) and `CHANGELOG.md` entries
+- Native dependency pin bumps with no public API change (`AppsFlyerRPC` / `PurchaseConnector` in `react-native-appsflyer.podspec`, `af-android-sdk-bom` / `af-android-plugin-bridge` / `purchase-connector` in `android/build.gradle`) — e.g. via `scripts/bump-native-deps.sh`
+- `@appsflyer-sdk/js-core-plugin` patch bumps that change no public JS signature
+- Dev-dependency bumps (Jest, ESLint, TypeScript, Babel, `@expo/config-plugins`)
+- Regenerating the RPC contract fixtures (`npm run contract`) when the native pins move
+- Lint/formatting fixes, comment cleanup, dead-code removal, renames with no public API change
+- CI workflow tweaks in `.github/workflows/` that do not change what is published
+- Doc-only edits in `Docs/`, `README.md`, `MIGRATION.md`, `demos/` or `example/`
+
+## Output contract
+
+Every `/af-ship` deliverable must include:
+
+- Alice PRD (`internal-docs/prds/`)
+- Bob findings, if invoked (`internal-docs/researches/`)
+- Erin payload impact, if invoked
+- Dave tech design (`internal-docs/tech-designs/`)
+- Dave implementation and unit tests (`npm test && npm run lint && npx tsc --noEmit` passing)
+- Dave feature doc (`internal-docs/features/`)
+- Alice sign-off at each phase

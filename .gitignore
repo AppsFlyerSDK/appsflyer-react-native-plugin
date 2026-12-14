@@ -102,3 +102,6 @@ example_rc_smoke/
 
 .reviews/
 schemas
+
+# AI delivery workflow: /af-quiz-me output
+output.af-quiz-me/
